@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>بوابة الاختبارات الشاملة - IT</title>
+    <style>
+      :root {
+        --primary: #2c3e50;
+        --accent: #3498db;
+        --success: #27ae60;
+        --danger: #e74c3c;
+        --bg: #f8f9fa;
+      }
+      body {
+        font-family: "Segoe UI", Tahoma, sans-serif;
+        background: var(--bg);
+        margin: 0;
+        padding: 0;
+        color: #333;
+      }
+      .container {
+        max-width: 900px;
+        margin: 40px auto;
+        background: white;
+        padding: 30px;
+        border-radius: 15px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+      }
+
+      .header {
+        position: sticky;
+        top: 0;
+        background: var(--primary);
+        color: white;
+        padding: 15px 25px;
+        border-radius: 10px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        z-index: 1000;
+        margin-bottom: 30px;
+      }
+
+      .q-card {
+        border: 1px solid #e1e8ed;
+        padding: 25px;
+        margin-bottom: 25px;
+        border-radius: 12px;
+        background: #fff;
+        position: relative;
+      }
+
+      /* التعديل هنا: جعل التوبيك يظهر بوضوح فوق السؤال */
+      .cat-tag {
+        display: inline-block;
+        background: #ebf5ff;
+        color: var(--accent);
+        padding: 4px 12px;
+        border-radius: 5px;
+        font-size: 13px;
+        font-weight: bold;
+        margin-bottom: 10px;
+        border: 1px solid #d6eaff;
+      }
+
+      .q-text {
+        font-size: 1.2em;
+        font-weight: 600;
+        margin-bottom: 20px;
+        display: block;
+        color: var(--primary);
+        line-height: 1.5;
+        text-align: left;
+        direction: ltr;
+      }
+
+      .options-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 15px;
+      }
+      @media (max-width: 600px) {
+        .options-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .opt {
+        padding: 14px;
+        border: 2px solid #f0f0f0;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: 0.2s;
+        background: #fff;
+        text-align: left;
+        direction: ltr;
+      }
+      .opt:hover {
+        border-color: var(--accent);
+        background: #fcfdfe;
+      }
+
+      .correct {
+        background: #d4edda !important;
+        border-color: var(--success) !important;
+        color: #155724;
+        font-weight: bold;
+      }
+      .wrong {
+        background: #f8d7da !important;
+        border-color: var(--danger) !important;
+        color: #721c24;
+      }
+      .disabled {
+        pointer-events: none;
+      }
+
+      .btn-submit {
+        width: 100%;
+        padding: 20px;
+        background: var(--success);
+        color: white;
+        border: none;
+        border-radius: 10px;
+        font-size: 1.3em;
+        font-weight: bold;
+        cursor: pointer;
+        margin-top: 20px;
+      }
+      #final-result-card {
+        display: none;
+        text-align: center;
+        padding: 40px;
+        background: var(--primary);
+        color: white;
+        border-radius: 15px;
+        margin-top: 30px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <h2 style="margin: 0">IT Final Exam Bank</h2>
+        <div style="text-align: right">
+          <div>
+            التقدم: <span id="answered-count">0</span> /
+            <span id="total-count">0</span>
+          </div>
+          <div>الدرجة: <span id="current-score">0</span></div>
+        </div>
+      </div>
+
+      <div id="quiz-container"></div>
+
+      <button class="btn-submit" onclick="showFinalResult()">
+        إنهاء وعرض النتيجة النهائية
+      </button>
+
+      <div id="final-result-card">
+        <h3>النتيجة النهائية</h3>
+        <div id="final-percentage" style="font-size: 4em; margin: 10px 0">
+          0%
+        </div>
+        <div id="final-raw"></div>
+        <button
+          onclick="window.scrollTo({top:0, behavior:'smooth'})"
+          style="margin-top: 20px; padding: 10px 20px; cursor: pointer"
+        >
+          مراجعة الإجابات
+        </button>
+      </div>
+    </div>
+
+    <script src="questions.js"></script>
+
+    <script>
+      let score = 0;
+      let answeredCount = 0;
+
+      function init() {
+        if (typeof questionsBank === "undefined") return;
+        document.getElementById("total-count").innerText = questionsBank.length;
+
+        questionsBank.forEach((item, index) => {
+          const card = document.createElement("div");
+          card.className = "q-card";
+          card.innerHTML = `
+                <div class="cat-tag">${item.cat || "General"}</div>
+                <div class="q-text">${index + 1}. ${item.q}</div>
+                <div class="options-grid" id="group-${index}">
+                    ${item.options
+                      .map(
+                        (opt, i) => `
+                        <div class="opt" onclick="verify(${index}, ${i}, this)">${opt}</div>
+                    `
+                      )
+                      .join("")}
+                </div>
+            `;
+          document.getElementById("quiz-container").appendChild(card);
+        });
+      }
+
+      function verify(qIdx, sIdx, element) {
+        const group = document.getElementById(`group-${qIdx}`);
+        if (group.classList.contains("disabled")) return;
+
+        const correct = questionsBank[qIdx].answer;
+        if (sIdx === correct) {
+          element.classList.add("correct");
+          score++;
+        } else {
+          element.classList.add("wrong");
+          group.querySelectorAll(".opt")[correct].classList.add("correct");
+        }
+
+        group.classList.add("disabled");
+        answeredCount++;
+        document.getElementById("answered-count").innerText = answeredCount;
+        document.getElementById("current-score").innerText = score;
+      }
+
+      function showFinalResult() {
+        const res = document.getElementById("final-result-card");
+        const percent = Math.round((score / questionsBank.length) * 100);
+        res.style.display = "block";
+        document.getElementById("final-percentage").innerText = percent + "%";
+        document.getElementById(
+          "final-raw"
+        ).innerText = `أجبت على ${score} من أصل ${questionsBank.length}`;
+        res.scrollIntoView({ behavior: "smooth" });
+      }
+
+      window.onload = init;
+    </script>
+  </body>
+</html>
